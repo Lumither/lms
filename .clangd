@@ -1,0 +1,17 @@
+# The flags of lms/workspace/native_libraries.py, repeated here because the build writes no compile_commands.json.
+# Include paths are relative to the edited file's folder.
+CompileFlags:
+  Add: [-xc++, -std=c++17, -Wall, -Wextra]
+---
+# The Metal bridge.
+If:
+  PathMatch: luminous/native/.*\.mm
+CompileFlags:
+  Remove: [-xc++, -std=c++17]
+  Add:
+    - -xobjective-c++
+    - -std=c++20
+    - -fobjc-arc
+    - -fblocks
+    - -mmacosx-version-min=14.0
+    - -isystem../../.venv/lib/python3.15/site-packages/torch/include

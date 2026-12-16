@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Luminous · 一次漫反射反弹</title>
+<style>
+:root{color-scheme:dark;--teal:#81eee3;--muted:#98a9b6;--rule:#2b3542}
+*{box-sizing:border-box}
+body{margin:0;background:#0d1118;color:#e8f1fa;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{max-width:1240px;margin:auto;padding:0 clamp(18px,4vw,52px) 36px}
+header,footer,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:24px 0 19px;border-bottom:1px solid var(--rule)}
+header strong{font-size:19px;letter-spacing:3px;font-weight:600}
+small,output,.index{font:12px ui-monospace,monospace;color:var(--muted);letter-spacing:1px}
+.index{color:var(--teal);letter-spacing:2px}
+article{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,340px);align-items:center;gap:clamp(28px,5vw,76px);padding:32px 0}
+figure{margin:0;position:relative;display:grid;place-items:center;background:#080b11;overflow:hidden;border-radius:8px}
+canvas,img{display:block;max-width:100%;max-height:calc(100vh - 170px);height:auto;width:auto}
+[hidden]{display:none!important}
+figcaption{position:absolute;left:12px;bottom:12px;color:#eef7ff;background:#111824bd;padding:5px 11px;border-radius:4px;font:12px ui-monospace,monospace}
+h1{font-size:clamp(25px,2.6vw,32px);letter-spacing:1px;margin:8px 0 12px}
+p{color:#acbdc9;margin:0 0 24px;line-height:1.8}
+nav{gap:4px;background:#181f2a;padding:4px;border-radius:8px;margin:10px 0 22px}
+button,a{font:inherit;color:inherit}
+button{border:1px solid transparent;border-radius:5px;padding:8px;cursor:pointer;touch-action:manipulation;background:transparent;color:#acbdc9}
+button:hover,a:hover{color:white}
+button[aria-pressed=true]{color:var(--teal);background:#273940}
+button:focus-visible,a:focus-visible{outline:2px solid var(--teal)}
+nav button{flex:1}
+fieldset{border:0;border-block:1px solid var(--rule);margin:0 0 18px;padding:18px 0}
+output{color:var(--teal);font-size:17px}
+input{width:100%;margin:17px 0;accent-color:var(--teal);cursor:pointer}
+.row button{border-color:#344250;flex:1;padding:6px;font-size:13px}
+.row button:active{color:var(--teal);border-color:var(--teal)}
+#passes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 17px}
+#passes button{border-color:var(--rule);font-size:14px;padding:9px 0}
+#note{font-size:14px;min-height:3.6em;margin:0}
+footer{border-top:1px solid var(--rule);padding-top:20px;flex-wrap:wrap}
+footer a{color:#bdcad4;font-size:13px;text-underline-offset:5px;text-decoration-color:#516171}
+#error{padding:24px;color:#ffb8cc}
+@media(max-width:800px){
+ article{grid-template-columns:1fr;padding-top:18px;gap:18px}
+ header{padding:16px 0}header strong{font-size:16px}small{font-size:10px}
+ figure{max-height:62vh}canvas,img{max-height:62vh}p{margin-bottom:12px}
+ nav{margin-bottom:14px}aside{display:flex;flex-direction:column}
+ .intro{order:2;margin:18px 0 0}h1{margin-top:0}#note{min-height:0}
+}
+</style>
+<main>
+<header><strong>LUMINOUS <span class="index"> / TORCH</span></strong><small>YYB 10TH &nbsp; / &nbsp; 64 SPP</small></header>
+<article>
+<figure>
+<canvas id="film" width="640" height="640" aria-label="漫反射反弹预览"></canvas>
+<img id="layer" alt="" hidden>
+<p id="error" hidden>请在项目根目录运行 <code>for view in bust portrait full; do uv run python -m luminous --view $view --width 960 --spp 64 --linear; done</code> 后重新打开此页。</p>
+<figcaption id="caption"></figcaption>
+</figure>
+<aside>
+<div class="index">01 &nbsp; / &nbsp; DIFFUSE BOUNCE</div>
+<h1>一次漫反射反弹</h1>
+<p class="intro" id="hint"></p>
+<nav id="views" aria-label="构图">
+<button data-id="bust">半身</button><button data-id="portrait">特写</button><button data-id="full">全身</button>
+</nav>
+<fieldset>
+<div class="row"><label for="gain">反弹光强度</label><output for="gain" id="value"></output></div>
+<input type="range" min="0" max="3" step=".01" value="1" id="gain">
+<div class="row"><button id="off">关闭反弹</button><button id="reset">还原预设</button><button id="boost">增强 3×</button></div>
+</fieldset>
+<small>RENDER PASSES</small>
+<div id="passes" role="group" aria-label="渲染通道">
+<button data-id="mix">合成</button><button data-id="bounce">反弹 ×4</button><button data-id="albedo">底色</button>
+<button data-id="normal">法线</button><button data-id="depth">深度</button><button data-id="ao">环境遮蔽</button>
+</div>
+<p id="note"></p>
+</aside>
+</article>
+<footer><small>PYTORCH &nbsp; + &nbsp; EMBREE 4</small><a id="beauty">原始成片 ↗</a><a id="direct">关闭反弹 ↗</a><a id="linear" download>线性数据 ↓</a><a id="config" download>渲染预设 ↓</a><a id="report">运行记录 ↗</a></footer>
+</main>
+<script>
+"use strict";
+const lightFrames = Object.create(null);
+const root = "../gen/Luminous-Torch/";
+const el = id => document.getElementById(id);
+const film = el("film"), ctx = film.getContext("2d"), gain = el("gain"), layer = el("layer");
+const hints = {
+ bust:"观察右上方的手腕和白色袖口。关掉反弹光，腕环仍在发光，皮肤上的青色会随之减弱。",
+ portrait:"留意刘海下方和脸颊两侧。头发反射的冷色与下巴附近偏暖的反光来自不同表面。",
+ full:"看看马尾内侧、裙摆和腿环。把反弹强度调到 3 倍，更容易辨认颜色传到了哪里。"
+};
+const notes = {
+ mix:"在线性空间叠加两层光照，再做高光压缩和 sRGB 编码。调节强度时，阴影和辉光保持不变。",
+ bounce:"仅显示反弹光，亮度放大 4 倍。包括次级光线命中的发光材质，黑色区域没有贡献。",
+ albedo:"贴图与材质调色后的底色，未叠加光照。",
+ normal:"世界空间的着色法线，RGB 对应 X、Y、Z 分量。",
+ depth:"相机到可见表面的距离。越靠近相机，显示越亮。",
+ ao:"用次级光线的命中距离估计局部遮蔽。越暗，周围几何体遮挡越多。"
+};
+const lut = new Uint8ClampedArray(65536);
+function prepareDisplay(f) {
+ const knee=f.knee??.48, shoulder=1-knee, exposure=2**(f.exposure??0);
+ for(let i=0;i<lut.length;i++){
+  const x=i/4096*exposure, m=x<knee?x:1-shoulder*Math.exp(-(x-knee)/shoulder);
+  lut[i]=255*(m<.0031308?12.92*m:1.055*Math.pow(m,1/2.4)-.055);
+ }
+}
+let view="bust", pass="mix", pixels, data;
+function paint() {
+ const k=Number(gain.value);
+ el("value").textContent=k.toFixed(2)+"×";
+ if (pass!=="mix" || !data) return;
+ const dst=pixels.data, sat=lightFrames[view].saturation??1;
+ const encode=v=>lut[Math.max(0,Math.min(65535,Math.round(v)))];
+ for(let i=0,j=0;i<data.length;i+=6,j+=4){
+  const r=data[i]+k*data[i+3],g=data[i+1]+k*data[i+4],b=data[i+2]+k*data[i+5];
+  const gray=(1-sat)*(.2126*r+.7152*g+.0722*b);
+  dst[j]=encode(gray+sat*r);
+  dst[j+1]=encode(gray+sat*g);
+  dst[j+2]=encode(gray+sat*b);
+  dst[j+3]=255;
+ }
+ ctx.putImageData(pixels,0,0);
+ el("caption").textContent="BOUNCE  /  "+k.toFixed(2)+"×";
+}
+function select(group,id) {
+ for(const b of el(group).children) b.setAttribute("aria-pressed",String(b.dataset.id===id));
+}
+function show(id) {
+ pass=id;
+ select("passes",pass);
+ el("note").textContent=notes[pass];
+ film.hidden=pass!=="mix" || !data;
+ layer.hidden=pass==="mix";
+ el("error").hidden=pass!=="mix" || !!data;
+ el("caption").hidden=!el("error").hidden;
+ if(pass==="mix") paint();
+ else {
+  layer.src=root+view+"-"+pass+".png";
+  layer.alt=notes[pass];
+  el("caption").textContent=pass.toUpperCase()+(pass==="bounce"?"  /  4×":"");
+ }
+}
+function loadView(id) {
+ view=id;
+ select("views",view);
+ el("hint").textContent=hints[id];
+ const prefix=root+id;
+ el("beauty").href=prefix+"-beauty.png";
+ el("direct").href=prefix+"-direct.png";
+ el("linear").href=prefix+"-linear.npz";
+ el("report").href=prefix+".json";
+ el("config").href=prefix+"-config.json";
+ const f=lightFrames[id];
+ el("config").hidden=f?.gain===undefined;
+ data=null;
+ if(f){
+  if(!f.rgb) {
+   const bytes=atob(f.data);
+   f.rgb=new Uint16Array(bytes.length/2);
+   for(let i=0;i<f.rgb.length;i++) f.rgb[i]=bytes.charCodeAt(2*i)+256*bytes.charCodeAt(2*i+1);
+   delete f.data;
+  }
+  prepareDisplay(f);
+  if(!data && !pixels) gain.value=f.gain??1;
+  data=f.rgb;
+  film.width=f.width; film.height=f.height;
+  pixels=ctx.createImageData(f.width,f.height);
+ }
+ show(pass);
+}
+for(const b of el("views").children) b.onclick=()=>loadView(b.dataset.id);
+for(const b of el("passes").children) b.onclick=()=>show(b.dataset.id);
+for(const [id,k] of [["off",0],["boost",3]]) el(id).onclick=()=>{gain.value=k;show("mix")};
+el("reset").onclick=()=>{gain.value=lightFrames[view]?.gain??1;show("mix")};
+gain.oninput=()=>pass==="mix"?paint():show("mix");
+</script>
+<script src="../gen/Luminous-Torch/bust-light.js"></script>
+<script>loadView("bust")</script>
+<script src="../gen/Luminous-Torch/portrait-light.js"></script>
+<script src="../gen/Luminous-Torch/full-light.js"></script>
+</html>

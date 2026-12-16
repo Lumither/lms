@@ -1,0 +1,62 @@
+# Local assets, simulation caches and rendered output
+/assets/
+/gen/
+
+# Toolchain, native libraries and local Python environments
+/build/
+/.venv/
+/.uv-cache/
+/.ruff_cache/
+/.pytest_cache/
+/.cache/clangd/
+/compile_commands.json
+
+# Python, macOS and Blender autosave
+__pycache__/
+*.py[cod]
+.DS_Store
+*.blend[0-9]*
+*.blend@
+*.blend.lock
+
+# Optional root entry points created by make compat
+/YYB-10th-source
+/YYB-Original-source
+/YYB-Soft-source
+/YYB-Luminous-source
+/YYB-Luminous-II-source
+/YYB-Luminous-III-source
+/YYB-Drift-source
+/Miku-Studio-SSS
+/YYB-Anime-PBR
+/YYB-compare.html
+/YYB-Luminous.html
+/YYB-Luminous-II.html
+/YYB-Luminous-III.html
+/YYB-10th-materials.md
+
+# Local archive of retired code and tools
+/.reference/
+
+# Machine choices, see local.example.toml
+/local.toml
+
+# Local agent instructions and settings
+AGENTS.md
+CLAUDE.md
+.claude/
+.codex/
+.agents/
+
+# Local planning, handoffs and lab notes
+/BOARD.md
+/longterm.md
+/docs/*-handoff.md
+/docs/*-prompt.md
+/docs/lab-report.md
+/docs/legacy-retirement.md
+/docs/module-boundaries.md
+/docs/phase-2-migration.md
+/docs/prepare-workspace.md
+/docs/pytorch-first.md
+/docs/typed-python-api.md

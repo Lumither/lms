@@ -1,0 +1,6 @@
+# Copy to local.toml, which git ignores, and keep only the lines you need.
+# Relative paths start at the repository. The environment variables in brackets win over this file.
+
+# assets = "/Volumes/MMD library"        # model and motion files [LMS_ASSETS]
+# cache = "~/Library/Caches/lms"         # recordings, scenes and simulations [LMS_CACHE]
+# blender = "/Applications/Blender 5.2.app/Contents/MacOS/Blender"  # [BLENDER]

@@ -1,0 +1,88 @@
+[project]
+name = "lms"
+version = "0.1.0"
+description = "Small physics and rendering experiments on recorded MMD clips"
+# Blender 5.2 runs the same modules in its bundled Python 3.13; .python-version selects 3.15 outside it.
+requires-python = ">=3.13"
+dependencies = [
+    "matplotlib",
+    "numpy",
+    "pillow",
+    "scipy",
+    "torch",
+]
+
+[project.scripts]
+lms = "lms.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["lms", "luminous"] # experiments and tests run from the repository root
+
+[tool.hatch.build]
+dev-mode-dirs = ["."]
+
+[tool.uv]
+python-preference = "only-managed"
+
+[dependency-groups]
+dev = [
+    "autopep8>=2.3.2",
+    "pyright>=1.1.414",
+    "ruff>=0.17.7",
+]
+
+[tool.autopep8]
+max_line_length = 130
+ignore = [
+    "E226", "E24", "W50", "W690", # autopep8's own defaults
+    "E203", # x[a : a + n] reads better than x[a: a + n]
+    "E402", # would move imports above the sys.path lines they need
+    "E501", # line breaks are chosen by hand
+    "E704", "E731", # leaves short lambdas and one-line bodies alone
+]
+
+[tool.ruff]
+line-length = 130
+extend-exclude = [".reference", "assets", "build", "gen"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = [
+    "B023", # loop closures here are all called within their own iteration
+    "B905", # pairs of equal length by construction are everywhere in mesh code
+    "E501", # long lines are allowed where breaking a formula hurts
+    "E741", # l and I are lengths and inertias
+    "UP040", "UP047", # runtime-visible aliases; `type` statements would change them
+]
+
+[tool.ruff.lint.per-file-ignores]
+"studio/luminous_studio/__init__.py" = ["E402"] # Blender reads bl_info before the imports
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["lms.frames.Frames", "lms.motion.recording.Recording"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["lms", "experiments", "tests", "luminous", "studio"]
+known-third-party = ["addon_utils", "bpy", "bpy_extras", "gpu", "gpu_extras", "mathutils"]
+
+[tool.pyright]
+include = ["experiments", "lms", "luminous", "tests"]
+exclude = ["lms/blender", "tests/blender", "tests/typing/rejected.py"] # bpy ships no types; the last is wrong on purpose
+reportMatchNotExhaustive = true # a new algorithm must be handled wherever one is chosen
+venvPath = "."
+venv = ".venv"
+
+# Editors still check these files when they are open.
+[[tool.pyright.executionEnvironments]]
+root = "lms/blender"
+extraPaths = ["."]
+reportMissingImports = false
+
+[[tool.pyright.executionEnvironments]]
+root = "studio"
+extraPaths = ["."]
+reportMissingImports = false

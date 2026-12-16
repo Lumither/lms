@@ -1,0 +1,11 @@
+name = "Patchwork Staccato · 猫八あまゆ v1.07"
+motion = "patchwork-amayu/amayu-v107.vmd"
+pivots = "stock"
+
+# Timing and skirt gestures from the author's ReadMe.txt. No grab constraints are added.
+[windows]
+cue = "490-550"
+grab-left = "2128-2332"
+grab-both = "4016-4224"
+grab-repeat = "4382-4591"
+grab-end = "7430-7490"
